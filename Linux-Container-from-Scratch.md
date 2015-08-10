@@ -90,3 +90,150 @@ PID   USER     COMMAND
     inet6 ::1/128 scope host 
        valid_lft forever preferred_lft forever
 ```
+
+### Pack
+
+```
+$find minimal -print | cpio -o | pbzip2 -c > minimal.cpio.bz2
+```
+
+```
+root@debian-jessie:/lcfs# find minimal -print | cpio -o | pbzip2 -c > minimal.cpio.bz2
+3613 blocks
+root@debian-jessie:/lcfs# ls -lh
+total 872K
+drwxr-xr-x 11 root root 4.0K Aug 10 06:04 minimal
+-rw-r--r--  1 root root 865K Aug 10 06:14 minimal.cpio.bz2
+```
+
+
+### CPU limitation
+
+Create Cgroup and set it up.
+
+```
+root@debian-jessie:/lcfs# mkdir /sys/fs/cgroup/cpuset/my_cpuset
+root@debian-jessie:/lcfs# ls /sys/fs/cgroup/cpuset/my_cpuset
+cgroup.clone_children  cpuset.mem_exclusive    cpuset.memory_spread_page  cpuset.sched_relax_domain_level
+cgroup.procs           cpuset.mem_hardwall     cpuset.memory_spread_slab  notify_on_release
+cpuset.cpu_exclusive   cpuset.memory_migrate   cpuset.mems                tasks
+cpuset.cpus            cpuset.memory_pressure  cpuset.sched_load_balance
+root@debian-jessie:/lcfs# echo 0 > /sys/fs/cgroup/cpuset/my_cpuset/cpuset.cpus 
+root@debian-jessie:/lcfs# echo 0 > /sys/fs/cgroup/cpuset/my_cpuset/cpuset.mems 
+root@debian-jessie:/lcfs# echo $$ > /sys/fs/cgroup/cpuset/my_cpuset/tasks
+```
+
+Test the limitation
+
+```
+$dd if=/dev/urandom of=datafile bs=1M count=100
+$time pbzip2 -k -9 datafile 
+```
+
+```
+root@debian-jessie:/lcfs# dd if=/dev/urandom of=datafile bs=1M count=100
+100+0 records in
+100+0 records out
+104857600 bytes (105 MB) copied, 8.28865 s, 12.7 MB/s
+root@debian-jessie:/lcfs# time pbzip2 -k -9 datafile 
+
+real    0m25.407s
+user    0m24.900s
+sys     0m0.440s
+```
+
+
+### Network
+
+Create a network namcespace
+
+```
+root@debian-jessie:/lcfs# ip netns list
+root@debian-jessie:/lcfs# ip netns add minimal
+root@debian-jessie:/lcfs# ip netns list
+minimal
+```
+
+Add a eth
+
+```
+root@debian-jessie:/lcfs# ip link add eth1 type veth peer name veth1
+root@debian-jessie:/lcfs# ip l
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default 
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP mode DEFAULT group default qlen 1000
+    link/ether 08:00:27:18:28:8d brd ff:ff:ff:ff:ff:ff
+3: veth1: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN mode DEFAULT group default qlen 1000
+    link/ether 5a:8c:d3:59:f2:44 brd ff:ff:ff:ff:ff:ff
+4: eth1: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN mode DEFAULT group default qlen 1000
+    link/ether 8e:c2:a9:32:21:cf brd ff:ff:ff:ff:ff:ff
+```
+
+link eth to the namespace
+```
+root@debian-jessie:/lcfs# ip link set eth1 netns minimal
+root@debian-jessie:/lcfs# ip l
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default 
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP mode DEFAULT group default qlen 1000
+    link/ether 08:00:27:18:28:8d brd ff:ff:ff:ff:ff:ff
+3: veth1: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN mode DEFAULT group default qlen 1000
+    link/ether 5a:8c:d3:59:f2:44 brd ff:ff:ff:ff:ff:ff
+```
+
+UP and execute something in the namespace
+
+```
+root@debian-jessie:/lcfs# ip netns exec minimal ip a
+1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN group default 
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+4: eth1: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN group default qlen 1000
+    link/ether 8e:c2:a9:32:21:cf brd ff:ff:ff:ff:ff:ff
+```
+
+In the busybox
+
+```
+root@debian-jessie:/lcfs# ip netns exec minimal chroot minimal /bin/sh
+
+
+BusyBox v1.22.1 (Debian 1:1.22.0-9+deb8u1) built-in shell (ash)
+Enter 'help' for a list of built-in commands.
+
+/ # ip a
+1: lo: <LOOPBACK> mtu 65536 qdisc noop 
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+4: eth1: <BROADCAST,MULTICAST> mtu 1500 qdisc noop qlen 1000
+    link/ether 8e:c2:a9:32:21:cf brd ff:ff:ff:ff:ff:ff
+
+/ # ip l set eth1 up
+/ # ip a
+1: lo: <LOOPBACK> mtu 65536 qdisc noop 
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+4: eth1: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast qlen 1000
+    link/ether 8e:c2:a9:32:21:cf brd ff:ff:ff:ff:ff:ff
+    inet 10.0.0.3/24 scope global eth1
+       valid_lft forever preferred_lft forever
+    inet6 fe80::8cc2:a9ff:fe32:21cf/64 scope link 
+       valid_lft forever preferred_lft forever
+/ # ip r
+10.0.0.0/24 dev eth1  src 10.0.0.3
+```
+
+Test with ping from hostmachine
+
+```
+vagrant@debian-jessie:~$ ip a add 10.0.0.4/24 dev veth2
+Cannot find device "veth2"
+
+vagrant@debian-jessie:~$ sudo ip a add 10.0.0.4/24 dev veth1
+vagrant@debian-jessie:~$ ping 10.0.0.3
+PING 10.0.0.3 (10.0.0.3) 56(84) bytes of data.
+64 bytes from 10.0.0.3: icmp_seq=1 ttl=64 time=0.030 ms
+64 bytes from 10.0.0.3: icmp_seq=2 ttl=64 time=0.038 ms
+64 bytes from 10.0.0.3: icmp_seq=3 ttl=64 time=0.054 ms
+```
+
+
+
+
