@@ -386,7 +386,7 @@ dev  etc  root  run  usr  var
 ```
 
 
-## hole OS install
+## OS install
 
 ```
 $mkdir cents-rootfs
