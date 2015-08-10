@@ -236,4 +236,94 @@ PING 10.0.0.3 (10.0.0.3) 56(84) bytes of data.
 
 
 
+### yum stack
+
+yum.conf
+
+```
+[main]
+cachedir=/var/cache/yum
+keepcache=1
+debuglevel=2
+logfile=/var/log/yum.log
+exactarch=1
+obsoletes=1
+
+[base]
+base=CentOS-7 - Base
+baseurl=http://192.168.56.1/centos/
+mirrorlist=http://mirrorlist.centos.org/?release=7&arch=x86_64&repo=os
+gpgcheck=0
+enabled=1
+```
+
+mk container
+```
+$mkdir ftp_stack
+$yum -c yum.conf --install-root=/lcfs/ftp_stack  install vsftpd
+$ip netns exec minimal chroot /lcfs/ftp_stack  /bin/bash
+bash-4.2# /sbin/vsftpd 
+```
+
+Check the process and port usage
+(but the port isn't used
+ on hostmachine_
+```
+vagrant@debian-jessie:~$ pstree
+systemd-+-VBoxService-+-{automount}
+        |             |-{control}
+        |             |-{cpuhotplug}
+        |             |-{memballoon}
+        |             |-{timesync}
+        |             |-{vminfo}
+        |             `-{vmstats}
+        |-acpid
+        |-agetty
+        |-atd
+        |-cron
+        |-dbus-daemon
+        |-dhclient
+        |-exim4
+        |-rpc.idmapd
+        |-rpc.statd
+        |-rpcbind
+        |-rsyslogd-+-{in:imklog}
+        |          |-{in:imuxsock}
+        |          `-{rs:main Q:Reg}
+        |-sshd-+-sshd---sshd---bash---sudo---su---bash---bash
+        |      `-sshd---sshd---bash---pstree
+        |-systemd-journal
+        |-systemd-logind
+        |-systemd-udevd
+        `-vsftpd
+vagrant@debian-jessie:~$ netstat -ltnp
+(No info could be read for "-p": geteuid()=1000 but you should be root.)
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name
+tcp        0      0 0.0.0.0:111             0.0.0.0:*               LISTEN      -               
+tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      -               
+tcp        0      0 0.0.0.0:60919           0.0.0.0:*               LISTEN      -               
+tcp        0      0 127.0.0.1:25            0.0.0.0:*               LISTEN      -               
+tcp6       0      0 :::111                  :::*                    LISTEN      -               
+tcp6       0      0 :::22                   :::*                    LISTEN      -               
+tcp6       0      0 ::1:25                  :::*                    LISTEN      -               
+tcp6       0      0 :::53021                :::*                    LISTEN      - 
+```
+
+connect ftp from the hostmachine
+
+```
+lftp 10.0.0.3
+lftp 10.0.0.3:~> cd pub/
+lftp 10.0.0.3:/pub> ls
+lftp 10.0.0.3:/pub> ls
+-rw-r--r--    1 0        0               0 Aug 10 06:41 a
+lftp 10.0.0.3:/pub> 
+```
+
+```
+bash-4.2# cd /var/ftp/pub/
+bash-4.2# ls
+bash-4.2# touch a
+```
 
