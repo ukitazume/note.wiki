@@ -1,7 +1,7 @@
 ## Original Contants 
 
 Part1 https://vimeo.com/115073286
-Part2 
+Part2 https://vimeo.com/115628753
 Slides https://slideshare.net/joshuasoundcloud/linux-containers-from-scratch-velocity-barcelona-2014
 
 ### What is Linux Container 
@@ -326,4 +326,73 @@ bash-4.2# cd /var/ftp/pub/
 bash-4.2# ls
 bash-4.2# touch a
 ```
+
+pack it again
+
+```
+root@debian-jessie:/lcfs# find ftp_stack -print | cpio -o | pbzip2 -c > ftp_stack.cpio.bz2
+645047 blocks
+root@debian-jessie:/lcfs# ls -lh 
+total 320M
+-rw-r--r--  1 root root 100M Aug 10 06:16 datafile
+-rw-r--r--  1 root root 101M Aug 10 06:16 datafile.bz2
+dr-xr-xr-x 17 root root 4.0K Aug 10 06:36 ftp_stack
+-rw-r--r--  1 root root 119M Aug 10 06:43 ftp_stack.cpio.bz2
+drwxr-xr-x 11 root root 4.0K Aug 10 06:04 minimal
+-rw-r--r--  1 root root 865K Aug 10 06:14 minimal.cpio.bz2
+-rw-r--r--  1 root root  262 Aug 10 06:35 yum.conf
+```
+
+
+## splitting a container image into layers with aufs
+
+**Union File System**
+
+TK add the content TK
+
+```
+root@debian-jessie:/lcfs# mkdir -p /lcfs/base_stack
+root@debian-jessie:/lcfs# yum -c yum.conf --installroot=/lcfs/base_stack install basesystem
+```
+
+```
+root@debian-jessie:/lcfs# ls base_stack/etc/yum.repos.d/
+CentOS-Base.repo  CentOS-CR.repo  CentOS-Debuginfo.repo  CentOS-Sources.repo  CentOS-Vault.repo  CentOS-fasttrack.repo
+root@debian-jessie:/lcfs# rm  base_stack/etc/yum.repos.d/*repo                                                             
+root@debian-jessie:/lcfs# cp yum.conf base_stack/etc/
+```
+
+
+```
+root@debian-jessie:/lcfs# mkdir app_stack 
+root@debian-jessie:/lcfs# mkdir tmp_stack
+root@debian-jessie:/lcfs# mount -t aufs -obr=/lcfs/app_stack:/lcfs/base_stack none /lcfs/tmp_stack
+root@debian-jessie:/lcfs# ls tmp_stack/
+bin  boot  dev  etc  home  lib  lib64  media  mnt  opt  proc  root  run  sbin  srv  sys  tmp  usr  var
+root@debian-jessie:/lcfs# ls app_stack/
+root@debian-jessie:/lcfs# 
+```
+
+instlll ftp 
+
+```
+root@debian-jessie:/lcfs# yum --installroot=/lcfs/tmp_stack install vsftpd
+root@debian-jessie:/lcfs# du -sh base_stack/ app_stack/ tmp_stack/
+198M    base_stack/
+133M    app_stack/
+327M    tmp_stack/
+root@debian-jessie:/lcfs# ls app_stack/
+dev  etc  root  run  usr  var
+```
+
+
+## hole OS install
+
+```
+$mkdir cents-rootfs
+$yum -c yum.conf --installroot=/lcfs/cents-rootfs groupinstall core
+$chroot cents-rootfs/
+$systemd-nspawn --private-network -Dcents-rootfs /sbin/init
+```
+
 
