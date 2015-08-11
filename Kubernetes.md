@@ -2,6 +2,20 @@
 
 https://github.com/GoogleCloudPlatform/kubernetes/blob/master/docs/design/architecture.md
 
+There are nodes and the control plane
+
+### Nodes
+
+- kubelet
+- kube-proxy
+
+### Control Plane
+
+- etcd
+- API
+- Scheduler
+- Controller Manager Server
+
 
 ## Original Content
 
