@@ -103,6 +103,182 @@ c8005d321ec2        gcr.io/google_containers/pause:0.8.0             "/pause"   
            └─2753 journalctl -f
 ```
 
+create nginx pods
+
+```
+☺  ./cluster/kubectl.sh run my-nginx --image=nginx --replicas=3 --port=80
+CONTROLLER   CONTAINER(S)   IMAGE(S)   SELECTOR       REPLICAS
+my-nginx     my-nginx       nginx      run=my-nginx   3
+
+☺  ./cluster/kubectl.sh get pods
+NAME             READY     STATUS    RESTARTS   AGE
+my-nginx-4ebg7   0/1       Pending   0          11s
+my-nginx-ff8ve   0/1       Pending   0          11s
+my-nginx-gpm3z   0/1       Pending   0          11s
+```
+
+change the scale
+
+```
+
+☺  ./cluster/kubectl.sh scale rc my-nginx --replicas=2
+scaled
+
+☺  ./cluster/kubectl.sh get pods                      
+NAME             READY     STATUS    RESTARTS   AGE
+my-nginx-4ebg7   1/1       Running   0          3m
+my-nginx-ff8ve   1/1       Running   0          3m
+```
+
+delete it. When you delete replication controller, the pods will be deleted.
+You can also use `get rc` instead of `get replicationcontrollers`
+
+```
+☺  ./cluster/kubectl.sh delete replicationcontrollers my-nginx
+replicationcontrollers/my-nginx
+
+☺  ./cluster/kubectl.sh get replicationcontrollers            
+CONTROLLER     CONTAINER(S)   IMAGE(S)   SELECTOR            REPLICAS
+redis-master   master         redis      name=redis-master   1
+
+☺  ./cluster/kubectl.sh get pods                              
+NAME                 READY     STATUS    RESTARTS   AGE
+redis-master-st8c6   1/1       Running   0          3m
+```
+
+### GuestBook
+
+https://github.com/GoogleCloudPlatform/kubernetes/blob/master/examples/guestbook/README.md
+
+Add the controller.
+
+```
+☺  ./cluster/kubectl.sh  create -f examples/guestbook/redis-master-controller.yaml
+☹  ./cluster/kubectl.sh get rc                    
+CONTROLLER     CONTAINER(S)   IMAGE(S)   SELECTOR            REPLICAS
+redis-master   master         redis      name=redis-master   1
+
+☺  ./cluster/kubectl.sh get pods
+NAME                 READY     STATUS    RESTARTS   AGE
+redis-master-st8c6   1/1       Running   0          5m
+```
+
+inspect the pod
+
+```
+☹   ./cluster/kubectl.sh describe pods/redis-master-st8c6
+Name:                           redis-master-st8c6
+Namespace:                      default
+Image(s):                       redis
+Node:                           10.245.1.3/10.245.1.3
+Labels:                         name=redis-master
+Status:                         Running
+Reason:
+Message:
+IP:                             10.246.1.7
+Replication Controllers:        redis-master (1/1 replicas created)
+Containers:
+  master:
+    Image:      redis
+    Limits:
+      cpu:              100m
+    State:              Running
+      Started:          Tue, 11 Aug 2015 11:23:29 +0900
+    Ready:              True
+    Restart Count:      0
+Conditions:
+  Type          Status
+  Ready         True 
+Events:
+  FirstSeen                             LastSeen                        Count   From                    SubobjectPath                           Reason          Message
+  Tue, 11 Aug 2015 11:23:01 +0900       Tue, 11 Aug 2015 11:23:01 +0900 1       {scheduler }                                                    scheduled       Successfully assigned redis-master-st8c6 to 10.245.1.3
+  Tue, 11 Aug 2015 11:23:01 +0900       Tue, 11 Aug 2015 11:23:01 +0900 1       {kubelet 10.245.1.3}    implicitly required container POD       pulled          Pod container image "gcr.io/google_containers/pause:0.8.0" already present on machine
+  Tue, 11 Aug 2015 11:23:02 +0900       Tue, 11 Aug 2015 11:23:02 +0900 1       {kubelet 10.245.1.3}    implicitly required container POD       created         Created with docker id dc23fa20f087
+  Tue, 11 Aug 2015 11:23:02 +0900       Tue, 11 Aug 2015 11:23:02 +0900 1       {kubelet 10.245.1.3}    implicitly required container POD       started         Started with docker id dc23fa20f087
+  Tue, 11 Aug 2015 11:23:28 +0900       Tue, 11 Aug 2015 11:23:28 +0900 1       {kubelet 10.245.1.3}    spec.containers{master}                 pulled          Successfully pulled image "redis"
+  Tue, 11 Aug 2015 11:23:28 +0900       Tue, 11 Aug 2015 11:23:28 +0900 1       {kubelet 10.245.1.3}    spec.containers{master}                 created         Created with docker id a91986b956e3
+  Tue, 11 Aug 2015 11:23:29 +0900       Tue, 11 Aug 2015 11:23:29 +0900 1       {kubelet 10.245.1.3}    spec.containers{master}                 started         Started with docker id a91986b956e3
+
+```
+
+you can see the log
+
+```
+ ./cluster/kubectl.sh logs redis-master-st8c6 
+1:C 11 Aug 02:23:29.133 # Warning: no config file specified, using the default config. In order to specify a config file use redis-server /path/to/redis.conf
+                _._                                                  
+           _.-``__ ''-._                                             
+      _.-``    `.  `_.  ''-._           Redis 3.0.3 (00000000/0) 64 bit
+  .-`` .-```.  ```\/    _.,_ ''-._                                   
+ (    '      ,       .-`  | `,    )     Running in standalone mode
+ |`-._`-...-` __...-.``-._|'` _.-'|     Port: 6379
+ |    `-._   `._    /     _.-'    |     PID: 1
+  `-._    `-._  `-./  _.-'    _.-'                                   
+ |`-._`-._    `-.__.-'    _.-'_.-'|                                  
+ |    `-._`-._        _.-'_.-'    |           http://redis.io        
+  `-._    `-._`-.__.-'_.-'    _.-'                                   
+ |`-._`-._    `-.__.-'    _.-'_.-'|                                  
+ |    `-._`-._        _.-'_.-'    |                                  
+  `-._    `-._`-.__.-'_.-'    _.-'                                   
+      `-._    `-.__.-'    _.-'                                       
+          `-._        _.-'                                           
+              `-.__.-'                                               
+
+1:M 11 Aug 02:23:29.135 # Server started, Redis version 3.0.3
+1:M 11 Aug 02:23:29.135 # WARNING overcommit_memory is set to 0! Background save may fail under low memory condition. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+1:M 11 Aug 02:23:29.136 # WARNING you have Transparent Huge Pages (THP) support enabled in your kernel. This will create latency and memory usage issues with Redis. To fix this issue run the command 'echo never > /sys/kernel/mm/transparent_hugepage/enabled' as root, and add it to your /etc/rc.local in order to retain the setting after a reboot. Redis must be restarted after THP is disabled.
+1:M 11 Aug 02:23:29.136 # WARNING: The TCP backlog setting of 511 cannot be enforced because /proc/sys/net/core/somaxconn is set to the lower value of 128.
+1:M 11 Aug 02:23:29.136 * The server is now ready to accept connections on port 6379
+
+```
+
+create a service
+
+```
+☺  ./cluster/kubectl.sh create -f examples/guestbook/redis-master-service.yaml
+services/redis-master
+
+☺  ./cluster/kubectl.sh get services                                          
+NAME           LABELS                                    SELECTOR            IP(S)           PORT(S)
+kubernetes     component=apiserver,provider=kubernetes   <none>              10.247.0.1      443/TCP
+redis-master   name=redis-master                         name=redis-master   10.247.49.223   6379/TCP
+```
+
+```
+☹  ./cluster/kubectl.sh create -f examples/guestbook/redis-slave-controller.yaml 
+replicationcontrollers/redis-slave
+
+☺  ./cluster/kubectl.sh create -f examples/guestbook/redis-slave-service.yaml   
+services/redis-slave
+
+☺  ./cluster/kubectl.sh create -f examples/guestbook/frontend-controller.yaml
+replicationcontrollers/frontend
+☺  ./cluster/kubectl.sh create -f examples/guestbook/frontend-service.yaml                                                                                                                                                                                                                    
+services/frontend
+
+☹  ./cluster/kubectl.sh get rc                                            
+CONTROLLER     CONTAINER(S)   IMAGE(S)                                    SELECTOR            REPLICAS
+frontend       php-redis      kubernetes/example-guestbook-php-redis:v2   name=frontend       3
+redis-master   master         redis                                       name=redis-master   1
+redis-slave    worker         kubernetes/redis-slave:v2                   name=redis-slave    2
+
+☺  ./cluster/kubectl.sh get pods
+NAME                 READY     STATUS    RESTARTS   AGE
+frontend-729jv       0/1       Pending   0          1m
+frontend-8v0yg       0/1       Pending   0          1m
+frontend-xa1fr       0/1       Pending   0          1m
+redis-master-st8c6   1/1       Running   0          13m
+redis-slave-4xf1h    0/1       Pending   0          1m
+redis-slave-wg1va    0/1       Pending   0          1m
+
+☺  ./cluster/kubectl.sh get services
+NAME           LABELS                                    SELECTOR            IP(S)            PORT(S)
+frontend       name=frontend                             name=frontend       10.247.110.133   80/TCP
+kubernetes     component=apiserver,provider=kubernetes   <none>              10.247.0.1       443/TCP
+redis-master   name=redis-master                         name=redis-master   10.247.49.223    6379/TCP
+redis-slave    name=redis-slave                          name=redis-slave    10.247.145.210   6379/TCP
+```
+
 ## Contents
 
 A Technical Overview of Kubernetes https://www.youtube.com/watch?v=WwBdNXt6wO4
