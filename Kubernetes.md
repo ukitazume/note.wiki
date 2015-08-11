@@ -47,7 +47,7 @@ minion-1                  running (virtualbox)
 ```
 
 check the process on the master.
-There is etcd, kube-scheduler, kube-controller-manager, kube-apiserver.
+There is etcd, kube-scheduler, kube-controller-manager, kube-apiserver as docker containers.
 
 ```
 $vagrant ssh master
@@ -63,6 +63,19 @@ CONTAINER ID        IMAGE                                                       
 298ecd387127        gcr.io/google_containers/pause:0.8
 ```
 
+Kubelet isn't a docker container, it's a process under systemdq
+```
+ systemctl status kubelet                                                                                                                                                                                                                                    
+● kubelet.service - Kubernetes Kubelet Server
+   Loaded: loaded (/usr/lib/systemd/system/kubelet.service; enabled)
+   Active: active (running) since Tue 2015-08-11 01:19:07 UTC; 33min ago
+     Docs: https://github.com/GoogleCloudPlatform/kubernetes
+ Main PID: 3969 (kubelet)
+   CGroup: /system.slice/kubelet.service
+           ├─3969 /usr/local/bin/kubelet --enable-debugging-handlers=false --cloud_provider=vagrant --config=/etc/kubernetes/manifests --allow_privileged=False --v=2 --cluster_dns=10.247.0.10 --cluster_domain=cluster.local
+           └─3995 journalctl -f
+```
+
 ```
 ☺  vagrant ssh  minion-1
 Last login: Tue Feb 24 20:32:10 2015 from 10.0.2.2
@@ -76,6 +89,18 @@ c3880b835fe0        gcr.io/google_containers/kube2sky:1.11           "/kube2sky 
 6e0773d531e2        gcr.io/google_containers/kube-ui:v1.1            "/kube-ui"             27 minutes ago      Up 27 minutes                           k8s_kube-ui.f7dc838c_kube-ui-v1-uvaqd_kube-system_0dcaf8c9-3fc7-11e5-8bd2-0800279dd272_d8f7d9df    
 09f8dced94bd        gcr.io/google_containers/pause:0.8.0             "/pause"               28 minutes ago      Up 28 minutes                           k8s_POD.2688308a_kube-dns-v8-i1zqz_kube-system_0dd030b4-3fc7-11e5-8bd2-0800279dd272_53ab888b       
 c8005d321ec2        gcr.io/google_containers/pause:0.8.0             "/pause"               28 minutes ago      Up 28 minutes                           k8s_POD.3b46e8b9_kube-ui-v1-uvaqd_kube-system_0dcaf8c9-3fc7-11e5-8bd2-0800279dd272_f679a23
+```
+
+```
+[root@kubernetes-minion-1 vagrant]# systemctl status kubelet
+● kubelet.service - Kubernetes Kubelet Server
+   Loaded: loaded (/usr/lib/systemd/system/kubelet.service; enabled)
+   Active: active (running) since Tue 2015-08-11 01:19:52 UTC; 34min ago
+     Docs: https://github.com/GoogleCloudPlatform/kubernetes
+ Main PID: 453 (kubelet)
+   CGroup: /system.slice/kubelet.service
+           ├─ 453 /usr/local/bin/kubelet --api_servers=https://10.245.1.2 --enable-debugging-handlers=true --hostname_override=10.245.1.3 --cloud_provider=vagrant --config=/etc/kubernetes/manifests --allow_privileged=False --v=2 --cluster_dns=10.247.0.10 --cluster_domain=cluster.loc...
+           └─2753 journalctl -f
 ```
 
 ## Contents
